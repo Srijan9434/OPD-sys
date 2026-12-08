@@ -1,6 +1,8 @@
 import mongoose from 'mongoose'
 import Appointment from '../models/Appointments.js'
 import Doctor from '../models/Doctor.js'
+import { generatePrescriptionPDF, generateReceiptPDF } from '../utils/pdfGenerator.js'
+import { generateUniquePaymentId, generateInvoiceNumber } from '../utils/paymentHelper.js'
 
 // POST /api/appointments
 export const bookAppointment = async (req, res) => {
@@ -30,12 +32,19 @@ export const bookAppointment = async (req, res) => {
     }
 
     const doc = await Doctor.findById(targetDocId)
-    if (!doc) {
-      return res.status(404).json({ success: false, message: 'Doctor not found' })
+    if (!doc || doc.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Doctor not found or currently inactive' })
     }
 
     if (!doc.available) {
       return res.status(400).json({ success: false, message: 'Doctor is currently not available for bookings' })
+    }
+
+    if (doc.isPaused) {
+      return res.status(400).json({
+        success: false,
+        message: `Doctor has temporarily paused consultations. ${doc.pauseReason || 'Please check back shortly.'}`,
+      })
     }
 
     if (Array.isArray(doc.slots) && doc.slots.length > 0 && !doc.slots.includes(slot)) {
@@ -142,15 +151,19 @@ export const getAppointmentPrescription = async (req, res) => {
   try {
     const { id } = req.params
     const appointment = await Appointment.findById(id)
-      .populate('doctor', 'name speciality degree experience fee')
-      .populate('patient', 'name email phone age gender')
+      .populate('doctor', 'name speciality degree experience fee image user')
+      .populate('patient', 'name email phone age gender patientId address dateOfBirth')
+      .populate('bill')
 
     if (!appointment) {
       return res.status(404).json({ success: false, message: 'Appointment not found' })
     }
 
     const isPatient = appointment.patient?._id?.toString() === req.user._id.toString()
-    const isDoctor = req.user.role === 'doctor'
+    const isDoctor = req.user.role === 'doctor' && (
+      appointment.doctor?.user?.toString() === req.user._id.toString() ||
+      appointment.doctor?._id?.toString() === req.user._id.toString()
+    )
     const isAdmin = req.user.role === 'admin'
 
     if (!isPatient && !isDoctor && !isAdmin) {
@@ -174,11 +187,118 @@ export const getAppointmentPrescription = async (req, res) => {
   }
 }
 
+// GET /api/appointments/:id/prescription/pdf
+export const downloadPrescriptionPDF = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID format' })
+    }
+
+    const appointment = await Appointment.findById(id)
+      .populate('doctor', 'name speciality degree experience fee image user')
+      .populate('patient', 'name email phone age gender patientId address dateOfBirth')
+      .populate('bill')
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' })
+    }
+
+    // Role and ownership check
+    const isPatient = appointment.patient?._id?.toString() === req.user._id.toString()
+    const isDoctor = req.user.role === 'doctor' && (
+      appointment.doctor?.user?.toString() === req.user._id.toString() ||
+      appointment.doctor?._id?.toString() === req.user._id.toString()
+    )
+    const isAdmin = req.user.role === 'admin'
+
+    if (!isPatient && !isDoctor && !isAdmin) {
+      return res.status(403).json({ success: false, message: 'Not authorized to download this prescription' })
+    }
+
+    if (!appointment.prescription || (!appointment.prescription.diagnosis && !appointment.prescription.symptoms && (!appointment.prescription.medicines || appointment.prescription.medicines.length === 0))) {
+      return res.status(400).json({
+        success: false,
+        message: 'No prescription details have been recorded for this appointment yet',
+      })
+    }
+
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `inline; filename="Prescription-${appointment._id}.pdf"`)
+
+    await generatePrescriptionPDF(appointment, res)
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  }
+}
+
+// GET /api/appointments/:id/receipt/pdf
+export const downloadReceiptPDF = async (req, res) => {
+  try {
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID format' })
+    }
+
+    const appointment = await Appointment.findById(id)
+      .populate('doctor', 'name speciality degree experience fee image user')
+      .populate('patient', 'name email phone age gender patientId address dateOfBirth')
+      .populate('bill')
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' })
+    }
+
+    // Role and ownership check: patient themselves, attending doctor, or admin
+    const isPatient = appointment.patient?._id?.toString() === req.user._id.toString()
+    const isDoctor = req.user.role === 'doctor' && (
+      appointment.doctor?.user?.toString() === req.user._id.toString() ||
+      appointment.doctor?._id?.toString() === req.user._id.toString()
+    )
+    const isAdmin = req.user.role === 'admin'
+
+    if (!isPatient && !isDoctor && !isAdmin) {
+      return res.status(403).json({ success: false, message: 'Not authorized to download this billing receipt' })
+    }
+
+    const isPaidOrPartiallyPaid =
+      appointment.payment?.status === 'paid' ||
+      appointment.payment?.status === 'partially-paid' ||
+      (appointment.bill && appointment.bill.amountPaid > 0)
+
+    if (!isPaidOrPartiallyPaid) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment receipt is only available for paid or partially-paid consultations',
+      })
+    }
+
+    // Ensure unique payment ID and invoice number are generated and saved
+    if (!appointment.payment?.paymentId) {
+      appointment.payment.paymentId = generateUniquePaymentId(appointment.payment.paidAt || new Date())
+      appointment.payment.invoiceNumber = generateInvoiceNumber(appointment.payment.paidAt || new Date())
+      await appointment.save()
+    }
+
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `inline; filename="Receipt-${appointment._id}.pdf"`)
+
+    await generateReceiptPDF(appointment, res)
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  }
+}
+
 // GET /api/appointments/my
 export const getMyAppointments = async (req, res) => {
   try {
     const appointments = await Appointment.find({ patient: req.user._id })
-      .populate('doctor', 'name speciality degree experience fee image about slots')
+      .populate('doctor', 'name speciality degree experience fee image about slots delayNotice isPaused')
       .sort({ date: -1, slot: -1, createdAt: -1 })
 
     res.json({

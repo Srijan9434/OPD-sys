@@ -45,95 +45,202 @@ export default function Home() {
   }, [])
 
   return (
-    <>
-      {/* Hero */}
-      <section className="mt-6 flex flex-col overflow-hidden rounded-xl bg-primary px-6 md:flex-row md:px-10 lg:px-20">
-        <div className="flex flex-col items-start justify-center gap-4 py-10 md:w-1/2 md:py-[10vw]">
-          <h1 className="text-3xl font-semibold leading-tight text-white md:text-4xl lg:text-5xl">
-            Book Appointment <br /> With Trusted Doctors
+    <div className="space-y-20 py-6">
+      {/* 1. Hero Section */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5f6fff] via-[#5263ff] to-[#4353ea] text-white p-8 sm:p-12 lg:p-16 shadow-xl shadow-primary/10">
+        <div className="relative z-10 max-w-2xl space-y-6">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/20 px-3.5 py-1 text-xs font-semibold backdrop-blur-md">
+            <span>🩺</span> Official Hospital OPD Consultation System
+          </div>
+
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
+            Seamless Healthcare, <br />
+            <span className="text-blue-100">Zero Waiting Lines.</span>
           </h1>
-          <p className="text-sm text-white">
-            Simply browse through our extensive list of trusted doctors, schedule your
-            appointment hassle-free.
+
+          <p className="text-sm sm:text-base text-blue-100/90 leading-relaxed font-light">
+            Connect with verified hospital medical specialists, secure consultation slots in seconds,
+            and instantly access your official digital prescriptions anywhere, anytime.
           </p>
-          <Link
-            to="/doctors"
-            className="rounded-full bg-white px-8 py-3 text-sm text-gray-600 transition hover:scale-105"
-          >
-            Book appointment →
-          </Link>
+
+          <div className="flex flex-wrap items-center gap-4 pt-2">
+            <Link
+              to="/doctors"
+              className="rounded-2xl bg-white px-7 py-3.5 text-sm font-bold text-primary shadow-lg shadow-black/10 transition hover:scale-105 hover:bg-blue-50"
+            >
+              Book an Appointment →
+            </Link>
+
+            <Link
+              to="/about"
+              className="rounded-2xl border border-white/40 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+            >
+              How OPD Works
+            </Link>
+          </div>
         </div>
-        <div className="relative md:w-1/2">
-          <img src="/hero.png" alt="" className="h-auto w-full md:absolute md:bottom-0" />
+
+        {/* Hero Decorative Shapes */}
+        <div className="absolute right-0 top-0 h-full w-1/3 opacity-20 pointer-events-none hidden md:block">
+          <div className="absolute -right-20 -top-20 h-96 w-96 rounded-full bg-white/30 blur-3xl" />
+          <div className="absolute right-20 bottom-0 h-64 w-64 rounded-full bg-blue-300/30 blur-2xl" />
         </div>
       </section>
 
-      {/* Speciality */}
-      <section className="flex flex-col items-center gap-4 py-16 text-gray-800">
-        <h2 className="text-3xl font-medium">Find by Speciality</h2>
-        <p className="max-w-md text-center text-sm">
-          Simply browse through our extensive list of trusted doctors, schedule your
-          appointment hassle-free.
-        </p>
-        <div className="flex w-full gap-6 overflow-x-auto pt-5 sm:justify-center">
-          {specialitiesList.map((s) => (
+      {/* 2. Key Stats Highlights */}
+      <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: 'Verified Specialists', value: '50+', icon: '👨‍⚕️' },
+          { label: 'Outpatient Consultations', value: '15,000+', icon: '📋' },
+          { label: 'Instant Digital PDF', value: '100% Rx', icon: '📄' },
+          { label: 'Patient Rating', value: '4.9 / 5.0', icon: '⭐' },
+        ].map((stat, i) => (
+          <div
+            key={i}
+            className="flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
+          >
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-2xl">
+              {stat.icon}
+            </div>
+            <div>
+              <p className="text-xl font-bold text-gray-900">{stat.value}</p>
+              <p className="text-xs text-gray-500 font-medium">{stat.label}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* 3. Find by Speciality */}
+      <section className="space-y-6">
+        <div className="text-center max-w-xl mx-auto space-y-2">
+          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
+            Browse by Clinical Speciality
+          </h2>
+          <p className="text-xs sm:text-sm text-gray-500">
+            Find the exact medical expertise you need from our dedicated OPD clinical departments.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-4 pt-4">
+          {specialitiesList.map((spec) => (
             <Link
-              key={s.name}
-              to={`/doctors/${encodeURIComponent(s.name)}`}
-              className="flex shrink-0 flex-col items-center gap-2 text-xs transition hover:-translate-y-2"
+              key={spec.name || spec._id}
+              to={`/doctors/${encodeURIComponent(spec.name)}`}
+              className="group flex flex-col items-center justify-center p-4 rounded-2xl border border-gray-100 bg-white shadow-xs hover:border-primary/40 hover:shadow-md hover:-translate-y-1 transition-all text-center"
             >
-              <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-blue-100 to-gray-300 text-3xl sm:h-24 sm:w-24 sm:text-4xl">
-                {s.icon || '🩺'}
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-tr from-[#eef2ff] to-[#f4f7ff] text-2xl group-hover:scale-110 transition-transform mb-3">
+                {spec.icon || '🩺'}
               </span>
-              {s.name}
+              <span className="text-xs font-semibold text-gray-800 group-hover:text-primary transition line-clamp-2">
+                {spec.name}
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Top doctors */}
-      <section className="flex flex-col items-center gap-4 text-gray-800">
-        <h2 className="text-3xl font-medium">Top Doctors to Book</h2>
-        <p className="text-center text-sm">Simply browse through our extensive list of trusted doctors.</p>
+      {/* 4. Top Doctors */}
+      <section className="space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
+              Featured OPD Physicians
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-500 mt-1">
+              Experienced doctors ready for consultation today.
+            </p>
+          </div>
+          <Link
+            to="/doctors"
+            className="text-sm font-semibold text-primary hover:text-[#4b58dd] transition flex items-center gap-1"
+          >
+            View all doctors →
+          </Link>
+        </div>
 
         {loading ? (
-          <div className="py-12 text-center text-sm text-gray-500">Loading verified doctors...</div>
-        ) : (
-          <div className="grid w-full grid-cols-2 gap-4 pt-5 md:grid-cols-4 lg:grid-cols-5">
-            {doctorsList.slice(0, 10).map((d) => (
-              <DoctorCard key={d._id} doctor={d} />
+          <div className="py-20 text-center text-sm text-gray-400">
+            <span className="inline-block animate-spin mr-2">🌀</span>
+            Loading hospital specialists...
+          </div>
+        ) : doctorsList.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {doctorsList.slice(0, 8).map((doc) => (
+              <DoctorCard key={doc._id} doctor={doc} />
             ))}
-            {doctorsList.length === 0 && (
-              <p className="col-span-full py-8 text-center text-gray-500">No doctors currently available.</p>
-            )}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-gray-200 p-12 text-center">
+            <p className="text-4xl mb-3">👨‍⚕️</p>
+            <h3 className="text-base font-semibold text-gray-800">No Doctors Active Right Now</h3>
+            <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+              Doctors will appear here as soon as they are added by hospital administrators.
+            </p>
           </div>
         )}
-
-        <button
-          onClick={() => navigate('/doctors')}
-          className="mt-8 rounded-full bg-blue-50 px-12 py-3 text-gray-600 transition hover:bg-blue-100"
-        >
-          more
-        </button>
       </section>
 
-      {/* CTA banner */}
-      <section className="my-20 flex overflow-hidden rounded-xl bg-primary px-6 sm:px-10 md:px-14">
-        <div className="flex-1 py-8 sm:py-10 md:py-16 lg:py-24">
-          <p className="text-xl font-semibold text-white sm:text-2xl md:text-3xl lg:text-5xl">
-            Book Appointment <br /> With 100+ Trusted Doctors
+      {/* 5. How It Works Workflow */}
+      <section className="rounded-3xl bg-gray-50/70 border border-gray-100 p-8 sm:p-12">
+        <div className="text-center max-w-xl mx-auto mb-10">
+          <h2 className="text-2xl font-bold text-gray-900">How OPD System Works</h2>
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+            Skip hospital waiting queues in three straightforward steps.
           </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {[
+            {
+              step: '01',
+              title: 'Select Doctor & Speciality',
+              desc: 'Browse our credentialed doctors by department, experience, and consultation charges.',
+              icon: '🔍',
+            },
+            {
+              step: '02',
+              title: 'Pick An Available Slot',
+              desc: 'Select your preferred appointment date and time slot from the live OPD doctor schedule.',
+              icon: '🗓️',
+            },
+            {
+              step: '03',
+              title: 'Consult & Download Rx',
+              desc: 'Attend your consultation and immediately download your doctor-signed digital PDF prescription.',
+              icon: '📑',
+            },
+          ].map((item, idx) => (
+            <div key={idx} className="relative rounded-2xl bg-white p-6 shadow-xs border border-gray-100">
+              <span className="text-xs font-black text-primary/40 uppercase tracking-widest">
+                Step {item.step}
+              </span>
+              <div className="text-3xl my-3">{item.icon}</div>
+              <h3 className="text-base font-bold text-gray-900 mb-2">{item.title}</h3>
+              <p className="text-xs text-gray-500 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. CTA Banner */}
+      <section className="rounded-3xl bg-[#5f6fff] text-white p-8 sm:p-12 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg shadow-primary/20">
+        <div className="space-y-2 text-center md:text-left">
+          <h3 className="text-2xl sm:text-3xl font-bold">
+            Ready to schedule your consultation?
+          </h3>
+          <p className="text-xs sm:text-sm text-blue-100">
+            Sign up now to manage appointments, medical histories, and downloadable prescriptions.
+          </p>
+        </div>
+        <div className="flex gap-3">
           <button
             onClick={() => navigate('/register')}
-            className="mt-6 rounded-full bg-white px-8 py-3 text-sm text-gray-600 transition hover:scale-105"
+            className="rounded-xl bg-white px-6 py-3 text-sm font-bold text-primary shadow-xs hover:bg-blue-50 transition cursor-pointer"
           >
-            Create account
+            Create Patient Account
           </button>
         </div>
-        <div className="relative hidden md:block md:w-1/2 lg:w-[370px]">
-          <img src="/cta.png" alt="" className="absolute bottom-0 right-0 w-full max-w-md" />
-        </div>
       </section>
-    </>
+    </div>
   )
 }

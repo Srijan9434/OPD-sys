@@ -6,6 +6,7 @@ export default defineConfig({
   base: '/admin/',
   plugins: [react(), tailwindcss()],
   server: {
+    host: true, // Listen on 0.0.0.0 for multi-laptop LAN access
     port: 5175,
     strictPort: true,
   },

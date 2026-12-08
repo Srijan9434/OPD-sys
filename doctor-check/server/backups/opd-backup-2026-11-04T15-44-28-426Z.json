@@ -1,0 +1,212 @@
+{
+  "timestamp": "2026-11-04T15:44:28.425Z",
+  "collections": {
+    "users": [
+      {
+        "_id": "6adf786f0205804ba28640bd",
+        "name": "System Administrator",
+        "email": "admin@opd.local",
+        "role": "admin",
+        "phone": "1800-OPD-ADMIN",
+        "gender": "",
+        "isBlocked": false,
+        "createdAt": "2026-10-26T15:57:35.441Z",
+        "updatedAt": "2026-10-26T15:57:35.441Z",
+        "__v": 0
+      },
+      {
+        "_id": "6aeb51bc9f41d3a62bde8972",
+        "name": "Dr. Sarah Connor",
+        "email": "dr.test_1793806780528@opd.local",
+        "role": "doctor",
+        "phone": "+91 9876543210",
+        "gender": "",
+        "isBlocked": false,
+        "createdAt": "2026-11-04T15:39:40.646Z",
+        "updatedAt": "2026-11-04T15:39:40.646Z",
+        "__v": 0
+      },
+      {
+        "_id": "6aeb51bc9f41d3a62bde8974",
+        "name": "Rohan Mehra",
+        "email": "patient_1793806780528@example.com",
+        "role": "user",
+        "phone": "+91 9988776650",
+        "age": 33,
+        "gender": "Male",
+        "isBlocked": false,
+        "createdAt": "2026-11-04T15:39:40.927Z",
+        "updatedAt": "2026-11-04T15:39:40.934Z",
+        "__v": 0
+      }
+    ],
+    "doctors": [
+      {
+        "_id": "6aeb51bc9f41d3a62bde8973",
+        "user": "6aeb51bc9f41d3a62bde8972",
+        "name": "Dr. Sarah Connor",
+        "speciality": "Cardiology",
+        "degree": "MBBS, MD (Cardiology)",
+        "experience": "9 Years",
+        "fee": 800,
+        "available": true,
+        "image": "/uploads/doctors/doc-avatar-1793806780679-21752607.png",
+        "about": "Updated biography: Senior Clinical Cardiologist & Preventive Care Specialist.",
+        "slots": [
+          "9:00 am",
+          "9:30 am",
+          "10:00 am",
+          "10:30 am",
+          "11:00 am"
+        ],
+        "createdAt": "2026-11-04T15:39:40.656Z",
+        "updatedAt": "2026-11-04T15:39:40.819Z",
+        "__v": 0
+      }
+    ],
+    "appointments": [
+      {
+        "_id": "6aeb51bc9f41d3a62bde8975",
+        "patient": "6aeb51bc9f41d3a62bde8974",
+        "doctor": "6aeb51bc9f41d3a62bde8973",
+        "date": "2026-11-05",
+        "slot": "9:30 am",
+        "reason": "Palpitations and chest pressure on exertion",
+        "status": "completed",
+        "payment": {
+          "mode": "cash",
+          "status": "paid",
+          "amount": 800,
+          "paidAt": "2026-11-04T15:39:40.991Z"
+        },
+        "prescription": {
+          "symptoms": "Mild episodic tachycardia, blood pressure 138/88 mmHg",
+          "diagnosis": "Stage 1 Essential Hypertension & Sinus Tachycardia",
+          "treatment": "Lifestyle modification, low sodium intake, daily aerobic exercise",
+          "medicines": [
+            {
+              "name": "Amlodipine Besylate",
+              "dosage": "5 mg",
+              "frequency": "1-0-0",
+              "duration": "30 days",
+              "instructions": "Take once daily in the morning with water",
+              "_id": "6aeb51bd9f41d3a62bde8976"
+            },
+            {
+              "name": "Metoprolol Succinate ER",
+              "dosage": "25 mg",
+              "frequency": "0-0-1",
+              "duration": "15 days",
+              "instructions": "Take after dinner",
+              "_id": "6aeb51bd9f41d3a62bde8977"
+            }
+          ],
+          "notes": "Monitor BP twice daily for two weeks. Avoid excessive caffeine intake.",
+          "followUpDate": "Follow up in 2 weeks",
+          "createdAt": "2026-11-04T15:39:40.999Z"
+        },
+        "createdAt": "2026-11-04T15:39:40.958Z",
+        "updatedAt": "2026-11-04T15:39:41.001Z",
+        "__v": 0
+      }
+    ],
+    "specialities": [
+      {
+        "_id": "6ae033c0b9d2d98109803450",
+        "name": "General physician",
+        "description": "Primary healthcare and common medical conditions",
+        "icon": "🩺",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.673Z",
+        "updatedAt": "2026-10-27T05:16:48.673Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803451",
+        "name": "Gynecologist",
+        "description": "Women health, pregnancy, and reproductive medicine",
+        "icon": "⚕️",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803452",
+        "name": "Dermatologist",
+        "description": "Skin, hair, and nail health specialists",
+        "icon": "✨",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803453",
+        "name": "Pediatricians",
+        "description": "Infant, child, and adolescent medical care",
+        "icon": "👶",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803454",
+        "name": "Neurologist",
+        "description": "Brain, spinal cord, and nervous system disorders",
+        "icon": "🧠",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803455",
+        "name": "Gastroenterologist",
+        "description": "Digestive tract, liver, and stomach disorders",
+        "icon": "🥗",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803456",
+        "name": "Cardiology",
+        "description": "Heart and cardiovascular system care",
+        "icon": "❤️",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae033c0b9d2d98109803457",
+        "name": "Orthopaedics",
+        "description": "Bones, joints, ligaments, and muscular conditions",
+        "icon": "🦴",
+        "isActive": true,
+        "__v": 0,
+        "createdAt": "2026-10-27T05:16:48.674Z",
+        "updatedAt": "2026-10-27T05:16:48.674Z"
+      },
+      {
+        "_id": "6ae03901b9d2d98109803458",
+        "name": "Endocrinology_1793079553379",
+        "description": "Hormonal, metabolic and glandular medicine",
+        "icon": "🔬",
+        "isActive": false,
+        "createdAt": "2026-10-27T05:39:13.386Z",
+        "updatedAt": "2026-10-27T13:36:07.121Z",
+        "__v": 0
+      }
+    ]
+  },
+  "counts": {
+    "users": 3,
+    "doctors": 1,
+    "appointments": 1,
+    "specialities": 9
+  }
+}

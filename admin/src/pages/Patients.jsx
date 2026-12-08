@@ -13,6 +13,7 @@ import {
   FileText,
   Clock,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react'
 import adminApi from '../api/adminApi'
 import toast from 'react-hot-toast'
@@ -28,6 +29,8 @@ export const Patients = () => {
   const [selectedPatient, setSelectedPatient] = useState(null)
   const [patientAppointments, setPatientAppointments] = useState([])
   const [loadingDetails, setLoadingDetails] = useState(false)
+  const [patientToDelete, setPatientToDelete] = useState(null)
+  const [deletingPatient, setDeletingPatient] = useState(false)
 
   // Add Patient Form State
   const [formData, setFormData] = useState({
@@ -114,6 +117,24 @@ export const Patients = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update patient status')
+    }
+  }
+
+  const handleDeletePatient = async () => {
+    if (!patientToDelete) return
+    setDeletingPatient(true)
+    try {
+      const res = await adminApi.delete(`/admin/patients/${patientToDelete._id}`)
+      if (res.data?.success) {
+        toast.success(`Patient ${patientToDelete.name} deleted successfully`)
+        setPatientToDelete(null)
+        if (showDetailsModal) setShowDetailsModal(false)
+        fetchPatients(searchQuery)
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete patient')
+    } finally {
+      setDeletingPatient(false)
     }
   }
 
@@ -270,6 +291,13 @@ export const Patients = () => {
                           title={p.isBlocked ? 'Activate account' : 'Deactivate account'}
                         >
                           {p.isBlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                        </button>
+                        <button
+                          onClick={() => setPatientToDelete(p)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Delete Patient Record"
+                        >
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
@@ -496,6 +524,38 @@ export const Patients = () => {
                 className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE / DEACTIVATE PATIENT CONFIRMATION MODAL */}
+      {patientToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              Deactivate Patient Account?
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Are you sure you want to deactivate patient <strong className="text-slate-800">{patientToDelete.name}</strong> ({patientToDelete.email})?
+              Account login will be blocked and any pending bookings will be cancelled. Past medical consultations, prescriptions, and billing records will remain safely preserved in the database for clinic audits.
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setPatientToDelete(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingPatient}
+                onClick={handleDeletePatient}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer disabled:opacity-50"
+              >
+                {deletingPatient ? 'Deactivating...' : 'Yes, Deactivate Patient'}
               </button>
             </div>
           </div>

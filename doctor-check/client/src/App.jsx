@@ -6,8 +6,12 @@ import DoctorLogin from './pages/doctor/DoctorLogin'
 import DoctorDashboard from './pages/doctor/DoctorDashboard'
 import DoctorAppointments from './pages/doctor/DoctorAppointments'
 import DoctorAvailability from './pages/doctor/DoctorAvailability'
+import DoctorProfile from './pages/doctor/DoctorProfile'
+import WalkInRegistration from './pages/doctor/WalkInRegistration'
+import PatientHistory from './pages/doctor/PatientHistory'
+import DoctorBilling from './pages/doctor/DoctorBilling'
 
-// Route Guard to strictly enforce doctor authentication
+// Protect routes so only authenticated doctors can access them.
 function ProtectedDoctorRoute({ children }) {
   const token = localStorage.getItem('token')
   let user = null
@@ -34,22 +38,29 @@ function ProtectedDoctorRoute({ children }) {
 
 export default function App() {
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6">
-      <Toaster position="top-right" />
-      <Routes>
-        {/* Public Doctor Authentication */}
-        <Route path="/login" element={<DoctorLogin />} />
-        <Route path="/doctor/login" element={<DoctorLogin />} />
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 font-sans text-gray-900">
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            borderRadius: '16px',
+            background: '#1e293b',
+            color: '#fff',
+            fontSize: '13px',
+          },
+        }}
+      />
 
-        {/* Doctor Portal Routes (Guarded) */}
-        <Route
-          path="/"
-          element={<Navigate to="/doctor/dashboard" replace />}
-        />
-        <Route
-          path="/doctor"
-          element={<Navigate to="/doctor/dashboard" replace />}
-        />
+      <Routes>
+        {/* Login */}
+        <Route path="/login" element={<DoctorLogin />} />
+        <Route path="/doctor/login" element={<Navigate to="/login" replace />} />
+
+        {/* Default route */}
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+        {/* Dashboard */}
         <Route
           path="/dashboard"
           element={
@@ -66,6 +77,8 @@ export default function App() {
             </ProtectedDoctorRoute>
           }
         />
+
+        {/* Appointments */}
         <Route
           path="/appointments"
           element={
@@ -82,6 +95,62 @@ export default function App() {
             </ProtectedDoctorRoute>
           }
         />
+
+        {/* Walk-in OPD Registration */}
+        <Route
+          path="/walk-in"
+          element={
+            <ProtectedDoctorRoute>
+              <WalkInRegistration />
+            </ProtectedDoctorRoute>
+          }
+        />
+        <Route
+          path="/doctor/walk-in"
+          element={
+            <ProtectedDoctorRoute>
+              <WalkInRegistration />
+            </ProtectedDoctorRoute>
+          }
+        />
+
+        {/* Patient History Module */}
+        <Route
+          path="/patient-history"
+          element={
+            <ProtectedDoctorRoute>
+              <PatientHistory />
+            </ProtectedDoctorRoute>
+          }
+        />
+        <Route
+          path="/doctor/patient-history"
+          element={
+            <ProtectedDoctorRoute>
+              <PatientHistory />
+            </ProtectedDoctorRoute>
+          }
+        />
+
+        {/* OPD Billing Module */}
+        <Route
+          path="/billing"
+          element={
+            <ProtectedDoctorRoute>
+              <DoctorBilling />
+            </ProtectedDoctorRoute>
+          }
+        />
+        <Route
+          path="/doctor/billing"
+          element={
+            <ProtectedDoctorRoute>
+              <DoctorBilling />
+            </ProtectedDoctorRoute>
+          }
+        />
+
+        {/* Availability */}
         <Route
           path="/availability"
           element={
@@ -99,8 +168,26 @@ export default function App() {
           }
         />
 
+        {/* Profile */}
+        <Route
+          path="/profile"
+          element={
+            <ProtectedDoctorRoute>
+              <DoctorProfile />
+            </ProtectedDoctorRoute>
+          }
+        />
+        <Route
+          path="/doctor/profile"
+          element={
+            <ProtectedDoctorRoute>
+              <DoctorProfile />
+            </ProtectedDoctorRoute>
+          }
+        />
+
         {/* Fallback */}
-        <Route path="*" element={<Navigate to="/doctor/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </div>
   )

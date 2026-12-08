@@ -12,6 +12,8 @@ import Appointments from './pages/Appointments'
 import Specialities from './pages/Specialities'
 import LiveQueue from './pages/LiveQueue'
 import Analytics from './pages/Analytics'
+import OpdReports from './pages/OpdReports'
+import BillingManagement from './pages/BillingManagement'
 import NotFound from './pages/NotFound'
 
 export const App = () => {
@@ -37,7 +39,9 @@ export const App = () => {
           <Route path="doctors" element={<Doctors />} />
           <Route path="specialities" element={<Specialities />} />
           <Route path="appointments" element={<Appointments />} />
+          <Route path="billing" element={<BillingManagement />} />
           <Route path="analytics" element={<Analytics />} />
+          <Route path="opd-reports" element={<OpdReports />} />
         </Route>
 
         {/* 404 Catch-All */}

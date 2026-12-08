@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' })
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -14,7 +15,7 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.email || !form.password) return toast.error('Please fill in all fields')
+    if (!form.email || !form.password) return toast.error('Please enter email and password')
 
     setLoading(true)
     try {
@@ -22,57 +23,95 @@ export default function Login() {
       if (data.success && data.data?.user && data.data?.token) {
         if (data.data.user.role !== 'user') {
           return toast.error(
-            `Access restricted: Accounts with role "${data.data.user.role}" cannot access the patient portal. Please log in at the ${
-              data.data.user.role === 'doctor' ? 'Doctor Portal (port 5174)' : 'Admin Portal (port 5175)'
+            `Access restricted: Account role "${data.data.user.role}" cannot access the patient portal. Please use the ${
+              data.data.user.role === 'doctor' ? 'Doctor Portal' : 'Admin Portal'
             }.`
           )
         }
         login(data.data.user, data.data.token)
         toast.success(`Welcome back, ${data.data.user.name}!`)
-        navigate('/')
+        navigate('/my-appointments')
       } else {
         toast.error(data.message || 'Login failed')
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not reach the server')
+      toast.error(err.response?.data?.message || 'Invalid email or password')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="mx-auto mt-12 max-w-md rounded-xl border p-8 shadow-sm">
-      <h2 className="text-2xl font-semibold text-gray-800">Login</h2>
-      <p className="mt-1 text-sm text-gray-500">Log in to book your appointment</p>
+    <div className="py-16 max-w-md mx-auto">
+      <div className="rounded-3xl border border-gray-100 bg-white p-8 sm:p-10 shadow-xl shadow-gray-100 space-y-6">
+        <div className="text-center space-y-2">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary font-black text-2xl">
+            ✚
+          </div>
+          <h2 className="text-2xl font-black text-gray-900 tracking-tight">Patient Login</h2>
+          <p className="text-xs text-gray-500">
+            Sign in to manage consultations and download prescriptions.
+          </p>
+        </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        <input
-          type="email"
-          name="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={handleChange}
-          className="rounded border p-2.5 text-sm"
-        />
-        <input
-          type="password"
-          name="password"
-          placeholder="Password"
-          value={form.password}
-          onChange={handleChange}
-          className="rounded border p-2.5 text-sm"
-        />
-        <button
-          disabled={loading}
-          className="rounded bg-primary p-2.5 text-white disabled:opacity-60"
-        >
-          {loading ? 'Logging in...' : 'Login'}
-        </button>
-      </form>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-gray-700">Email Address</label>
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder="patient@example.com"
+              value={form.email}
+              onChange={handleChange}
+              className="w-full rounded-xl border border-gray-200 p-3 text-xs sm:text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
 
-      <p className="mt-4 text-sm text-gray-600">
-        New patient? <Link to="/register" className="text-primary">Create account</Link>
-      </p>
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-gray-700">Password</label>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                required
+                placeholder="••••••••"
+                value={form.password}
+                onChange={handleChange}
+                className="w-full rounded-xl border border-gray-200 p-3 pr-10 text-xs sm:text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600"
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-[#5f6fff] py-3 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-[#4b58dd] transition cursor-pointer disabled:opacity-60"
+          >
+            {loading ? 'Authenticating...' : 'Sign In as Patient'}
+          </button>
+        </form>
+
+        <div className="pt-2 text-center text-xs text-gray-500 border-t border-gray-100">
+          New patient?{' '}
+          <Link to="/register" className="font-bold text-primary hover:underline">
+            Create an Account
+          </Link>
+        </div>
+
+        <div className="pt-1 flex justify-center gap-4 text-[11px] text-gray-400">
+          <a href="/doctor/login" className="hover:text-primary transition">Doctor Login →</a>
+          <span>•</span>
+          <a href="/admin/login" className="hover:text-primary transition">Admin Login →</a>
+        </div>
+      </div>
     </div>
   )
 }

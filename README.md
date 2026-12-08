@@ -1,346 +1,308 @@
 # Prescripto — Complete MERN Online OPD & Doctor Appointment System
 
-Prescripto is an end-to-end hospital outpatient department (OPD) and doctor appointment management platform built with the MERN stack (MongoDB, Express, React, Node.js). It integrates three distinct user experiences into a unified, secure platform:
+Prescripto is a complete hospital Outpatient Department (OPD) and doctor appointment management platform built with the MERN stack (MongoDB, Express.js, React 19, Node.js) and Tailwind CSS.
 
-1. **Patient Portal** — Discover verified doctors, filter by medical department, view real-time available slots, book appointments safely, and track prescription history.
-2. **Doctor Portal** — Manage daily clinical queues, transition patients from waiting to consultation, record diagnoses and medications, and generate digital prescription reports.
-3. **Admin Portal** — Comprehensive operations dashboard to manage clinical specialities, register and audit doctors, monitor live patient waiting queues, view financial analytics, and manage scheduling conflicts.
-
----
-
-## 1. System Architecture & Portals
-
-The platform operates with a shared Express API backend, a central MongoDB database, and three Vite-powered React frontends. All three portals can be accessed through **Unified Development Routing on port `5173`** via Vite reverse proxying, or through their dedicated development ports.
-
-| Portal / Service | Dedicated Port | Unified Proxy URL | Primary Responsibilities |
-| :--- | :--- | :--- | :--- |
-| **Shared Backend API** | `http://localhost:5000/api` | — | Express + Mongoose API, JWT auth, RBAC, concurrency-safe booking |
-| **Patient Frontend** | `http://localhost:5173/` | `http://localhost:5173/` | Patient registration, doctor booking, prescription downloads |
-| **Doctor Portal** | `http://localhost:5174/` | `http://localhost:5173/doctor` | Daily appointment queues, consultation & prescription builder |
-| **Admin Portal** | `http://localhost:5175/` | `http://localhost:5173/admin` | Speciality CRUD, doctor/patient management, live queue, ledger |
-| **Database** | `mongodb://127.0.0.1:27017/opd` | — | Persistent MongoDB storage with compound uniqueness constraints |
+The system connects three independent portals powered by a unified shared backend:
+1. **Patient Portal** (`Doc/client/`) — Modern healthcare website for discovering specialists, interactive slot booking, managing appointment history, and downloading digital PDF prescriptions.
+2. **Doctor Portal** (`doctor-check/client/`) — Dedicated clinical suite for managing daily OPD queues, walk-in patient registration (no login required for walk-in patients), longitudinal patient EHR histories, structured clinical consultations (vitals + auto-BMI, complaints, categorized investigations with X-ray views, medicines with standard/custom units), OPD billing & partial payment tracking, delay management, and profile editing.
+3. **Admin Portal** (`admin/`) — Administrative operations console for registering and managing doctors/patients, specialities, live queue auditing, OPD Reports module (with CSV/Excel/PDF exports and online vs walk-in segregation), and centralized Billing Management.
 
 ---
 
-## 2. Folder Structure
+## 1. System Architecture & Network Ports
 
-```text
-OPD System/
-├── .gitignore                      # Top-level Git ignore rules (protects .env, node_modules, builds)
-├── README.md                       # Complete technical & designer documentation
-├── Doc/
-│   ├── client/                     # Patient React frontend (Vite, Tailwind, Port 5173)
-│   │   ├── src/
-│   │   │   ├── assets/             # Logos, medical department illustrations, banner graphics
-│   │   │   ├── components/         # Navbar, Footer, Banner, RelatedDoctors, SlotPicker
-│   │   │   ├── context/            # AppContext (global state, user token, currency symbol)
-│   │   │   ├── pages/
-│   │   │   │   ├── user/           # Home, Doctors, Login, Register, Appointment, MyAppointments, MyProfile
-│   │   │   │   └── Contact.jsx, About.jsx
-│   │   │   ├── App.jsx             # React Router routing
-│   │   │   └── main.jsx
-│   │   ├── vite.config.js          # Reverse proxy configured for /admin and /doctor
-│   │   └── package.json
-│   └── server/                     # Original backup backend (kept for reference; do not run in production)
-├── doctor-check/
-│   ├── client/                     # Doctor React frontend (Vite, Tailwind, Port 5174)
-│   │   ├── src/
-│   │   │   ├── components/doctor/  # DoctorNavbar, DoctorSidebar, PrescriptionModal
-│   │   │   ├── context/            # DoctorAuthContext
-│   │   │   ├── pages/doctor/       # DoctorDashboard, DoctorAppointments, DoctorSchedule, DoctorProfile
-│   │   │   ├── App.jsx             # Routes with /doctor base prefix
-│   │   │   └── main.jsx
-│   │   ├── vite.config.js          # Base set to /doctor/
-│   │   └── package.json
-│   └── server/                     # SHARED PRODUCTION BACKEND (Port 5000)
-│       ├── config/                 # db.js (MongoDB connection with auto-reconnect)
-│       ├── controllers/            # adminController, doctorController, appointmentController, authController, specialityController
-│       ├── middleware/             # auth.js (JWT verify + role-based access control)
-│       ├── models/                 # User.js, Doctor.js, Appointments.js, Speciality.js
-│       ├── routes/                 # adminRoutes, doctorRoutes, appointmentRoutes, authRoutes, specialityRoutes
-│       ├── scripts/                # createAdmin.js, resetAdminPassword.js
-│       ├── test_complete_opd.js    # Automated 13-step end-to-end verification suite
-│       ├── .env.example            # Environment variables template
-│       ├── server.js               # Express entrypoint and route mounting
-│       └── package.json
-└── admin/                          # Hospital Admin React frontend (Vite, Tailwind, Port 5175)
-    ├── src/
-    │   ├── api/                    # adminApi.js (Axios instance with Bearer token interceptor)
-    │   ├── components/             # AdminNavbar, AdminSidebar, AdminLayout, StatCard
-    │   ├── context/                # AdminAuthContext (admin JWT session & role protection)
-    │   ├── pages/                  # AdminDashboard, Specialities, Doctors, Patients, Appointments, LiveQueue, Analytics, AdminLogin
-    │   ├── App.jsx                 # Routes with /admin base prefix
-    │   └── main.jsx
-    ├── vite.config.js              # Base set to /admin/
-    └── package.json
+```
+                          ┌──────────────────────────────────────┐
+                          │         Shared Express Backend       │
+                          │        (doctor-check/server/)        │
+                          │   Host: 0.0.0.0  ·  Port: 5000       │
+                          └──────────────────┬───────────────────┘
+                                             │
+               ┌─────────────────────────────┼─────────────────────────────┐
+               ▼                             ▼                             ▼
+┌─────────────────────────────┐┌─────────────────────────────┐┌─────────────────────────────┐
+│    Patient Portal (5173)    ││     Doctor Portal (5174)    ││      Admin Portal (5175)    │
+│        (Doc/client/)        ││   (doctor-check/client/)    ││           (admin/)          │
+│  Base: / · Outfit & #5f6fff ││   Base: /doctor/ · Modern   ││    Base: /admin/ · Indigo   │
+└─────────────────────────────┘└─────────────────────────────┘└─────────────────────────────┘
 ```
 
+| Service | Directory | Port | Network Bind | Base Path | Primary Purpose |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Shared Backend** | `doctor-check/server/` | `5000` | `0.0.0.0` | `/api` | Express REST API, JWT auth, Multer upload, PDFKit generation |
+| **Patient Frontend** | `Doc/client/` | `5173` | `0.0.0.0` | `/` | Specialist search, slot booking, profile, prescription downloads |
+| **Doctor Frontend** | `doctor-check/client/` | `5174` | `0.0.0.0` | `/doctor/` | Daily consult queue, patient histories, Rx writer, photo upload |
+| **Admin Frontend** | `admin/` | `5175` | `0.0.0.0` | `/admin/` | Doctor/patient CRUD, specialities, queue monitoring, analytics |
+| **Database** | MongoDB | `27017` | `127.0.0.1` | `/opd` | Persistent database with compound uniqueness indexes |
+
 ---
 
-## 3. Environment Variables Configuration
+## 2. Multi-Laptop Network Access (Same Wi-Fi / LAN)
 
-Create a `.env` file inside `doctor-check/server/` based on `doctor-check/server/.env.example`.
+### Understanding the Three Environments
 
-> **CRITICAL SECURITY NOTE:** Never commit actual `.env` files, API tokens, database connection credentials, or real patient personal identifiable information (PII) to version control.
+1. **Localhost (`127.0.0.1`)**:
+   - The loopback network interface. Only accessible from the exact same laptop running the process.
+   - Another device typing `http://localhost:5173` looks for a server on *their own machine*, not yours.
+2. **Local Area Network / Wi-Fi (`192.168.x.x` or `10.x.x.x`)**:
+   - Every laptop connected to the same Wi-Fi router is assigned a local private IP address.
+   - When servers listen on `0.0.0.0`, any device on that Wi-Fi can access the application by substituting `localhost` with the host laptop's private IP.
+3. **Online Production Deployment**:
+   - The application is deployed to cloud providers (e.g., Render, Railway, AWS, DigitalOcean) with public DNS domain names and HTTPS certificates.
 
+### How to Access Prescripto From Another Laptop on the Same Wi-Fi
+
+#### Step 1: Find the Host Laptop's Local IP Address
+On the host laptop running the servers, open PowerShell or Terminal:
+```powershell
+ipconfig
+```
+Look for **IPv4 Address** under your active Wi-Fi adapter (e.g., `192.168.1.50`).
+
+#### Step 2: Configure Environment Variables for LAN
+In each portal directory, configure `VITE_API_URL` to point to the host laptop's IP:
+
+**`Doc/client/.env`**:
 ```ini
-# doctor-check/server/.env
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/opd
-JWT_SECRET=your_jwt_secret_key_change_in_production
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175
+VITE_API_URL=http://192.168.1.50:5000/api
 ```
+
+**`doctor-check/client/.env`**:
+```ini
+VITE_API_URL=http://192.168.1.50:5000/api
+```
+
+**`admin/.env`**:
+```ini
+VITE_API_URL=http://192.168.1.50:5000/api
+```
+
+**`doctor-check/server/.env`**:
+```ini
+PORT=5000
+HOST=0.0.0.0
+MONGODB_URI=mongodb://127.0.0.1:27017/opd
+JWT_SECRET=opd_super_secret_key_change_me_123456
+ALLOWED_ORIGINS=*
+```
+
+#### Step 3: Open from Other Laptops
+Open any browser on another laptop or mobile phone connected to the same Wi-Fi:
+- **Patient Portal**: `http://192.168.1.50:5173/`
+- **Doctor Portal**: `http://192.168.1.50:5174/doctor/`
+- **Admin Portal**: `http://192.168.1.50:5175/admin/`
+
+*(Note: Ensure Windows Defender Firewall allows incoming connections on ports 5000, 5173, 5174, 5175 if prompted).*
 
 ---
 
-## 4. Setup & Running Locally
+## 3. Database Cleanup & Backup
 
-### Step 1: Start MongoDB
-Ensure MongoDB is running locally on port 27017:
+The system includes a manual cleanup script that backs up all existing records before performing safe record removals:
+
+### Create a Timestamped Database Backup (No Deletion)
 ```powershell
-# Windows Service or mongod command
-mongod --dbpath "C:\data\db"
+cd "doctor-check\server"
+node scripts/cleanDatabase.js --backup-only
+```
+Backups are saved as formatted JSON in `doctor-check/server/backups/opd-backup-<timestamp>.json`.
+
+### Execute Safe Database Cleanup
+```powershell
+cd "doctor-check\server"
+node scripts/cleanDatabase.js --confirm
 ```
 
-### Step 2: Install Dependencies (First Run Only)
+**Safety Guarantees**:
+- Removes test doctors, patients, and test appointments.
+- **Strictly preserves the Super Admin account** (`admin@opd.local`).
+- **Strictly preserves all 9 hospital medical specialities**.
+- Does not drop collections or delete schemas.
+- Does not run automatically at startup.
+
+---
+
+## 4. Multer Doctor Profile Picture Upload
+
+Multer file uploads are handled through a dedicated middleware (`doctor-check/server/middleware/upload.js`):
+
+- **Supported Formats**: JPG, JPEG, PNG, WEBP.
+- **Maximum File Size**: 5 MB.
+- **Unique Filename Generation**: `doc-<basename>-<timestamp>-<random>.<ext>` to avoid collisions.
+- **Storage Directory**: `doctor-check/server/uploads/doctors/`.
+- **Static File Serving**: Express serves static assets at `http://<host>:5000/uploads/...`.
+- **Fallback**: Clean SVG medical avatar if a doctor has not uploaded a photo or if the file is unavailable.
+- **Doctor Self-Update**: Doctors can update their photo directly in **Doctor Suite → Profile & Photo**.
+- **Admin Doctor Upload**: Administrators can upload or replace photos for any doctor in **Admin Portal → Doctors**.
+
+---
+
+## 5. PDFKit Digital Prescription & Billing Receipt Generation
+
+The system includes medical-grade PDF generators for both clinical consultations and financial billing:
+
+### A. Clinical Prescription PDF
+- **Endpoint**: `GET /api/appointments/:id/prescription/pdf`
+- **Branding & Header**: Hospital name, toll-free hotline, email, date, and unique `RX-<id>` identifier.
+- **Physician & Patient Boxes**: Full credentials, registration ID, patient demographics, age, and contact.
+- **Clinical Summary**: Symptoms, complaints, diagnosis, and physician examination findings.
+- **Rx Medications Table**: Medicine name, strength, unit (Tablet, Capsule, Syrup, Sachet, etc.), dosage, frequency, duration, food timing, and special instructions.
+- **Investigations & Diagnostics**: Recommended lab tests and imaging (X-Ray, CBC, MRI, CT, Ultrasound, ECG).
+- **Advice & Follow-Up**: Doctor's advice notes, follow-up date badge, and digital signature stamp.
+
+### B. Official Payment Receipt / GST-Style Bill PDF
+- **Endpoint**: `GET /api/appointments/:id/receipt/pdf`
+- **Header**: Hospital registration details, address, toll-free helpline, and demo GSTIN (07AAAAA0000A1Z5).
+- **Billing Table**: Outpatient consultation fee with SAC code 999312, digital records archival.
+- **Tax Breakdown**: Configurable GST rate calculation (healthcare exempt 0% by default, or CGST/SGST when applicable).
+- **Unique Payment ID**: Stored format `PAY-OPD-YYYYMMDD-XXXX` (only shown on the official invoice PDF).
+- **Invoice Number & Amount in Words**: `INV-YYYYMMDD-XXXX` and automated English words (e.g. "Five Hundred Rupees Only").
+
+---
+
+## 6. Flexible OPD Timings & Delay Management
+
+Doctors have granular control over their daily clinic intake in **Doctor Suite → Timings & Queue**:
+- **Manual OPD Hours**: Configurable start time, closing time, slot duration (10, 15, 20, 30, 45, 60m), and max patients per day.
+- **Recess / Break Window**: Automatic slot calculation excludes lunch or rest intervals (e.g., 11:30 AM to 12:00 PM).
+- **Weekly Schedule**: Toggle active days of the week (Monday through Sunday).
+- **Live Delay Management**: Add extra consultation time (+10m, +15m, +20m, +30m, +45m) with custom reasons. All waiting patient dashboards update immediately with adjusted estimated slots.
+- **Temporary Pause**: Pause new patient admissions during emergencies without losing queue order.
+
+---
+
+## 7. Admin OPD Reports Module & Multi-Format Exports
+
+A comprehensive operational reporting suite accessible via **Admin Portal → OPD Reports**:
+- **Date Filters**: Dynamic presets for Today, Tomorrow, Yesterday, This Week, This Month, Previous Month, Single Date, Month/Year, and Custom Date Range.
+- **Department & Doctor Scope**: Audit individual doctors or the full clinic-wide OPD.
+- **KPI Metrics**: Total visits, completed consultations, active queue, cancellations, rejections, unique patients (new vs returning), and revenue breakdown by payment mode (Cash, Card, Online, UPI).
+- **Multi-Format Downloads**:
+  - **PDF Report**: Executive PDF with hospital header, KPI cards, and doctor performance tables.
+  - **Excel Spreadsheet (.xlsx)**: Multi-worksheet workbook (OPD Summary, Appointments Records, Doctor Performance).
+  - **CSV**: Comma-separated values log for spreadsheet analysis.
+
+---
+
+## 8. Safe Account Deactivation & Audit Preservation
+
+When an administrator deletes a doctor or patient:
+- **Soft Deactivation**: Accounts are marked `isDeleted: true; isBlocked: true;` rather than hard deleted.
+- **Historical Integrity**: Completed appointments, prescriptions, payment IDs, and financial metrics remain preserved in MongoDB for legal hospital audits.
+- **Future Cancellation**: Only future open/pending appointments are cleanly cancelled.
+- **Security Safeguards**: The Super Admin account (`admin@opd.local`) and currently logged-in administrators cannot be deleted or deactivated (HTTP 403 Forbidden).
+
+---
+
+## 9. Installation & Running Locally
+
+### Prerequisites
+- Node.js (v18+)
+- MongoDB running locally on `mongodb://127.0.0.1:27017`
+
+### Step 1: Install Dependencies
 ```powershell
-# Shared Backend
+# 1. Backend
 cd "doctor-check\server"
 npm install
 
-# Patient Frontend
+# 2. Patient Portal
 cd "..\..\Doc\client"
 npm install
 
-# Doctor Frontend
+# 3. Doctor Portal
 cd "..\..\doctor-check\client"
 npm install
 
-# Admin Frontend
+# 4. Admin Portal
 cd "..\..\admin"
 npm install
 ```
 
-### Step 3: Initialize or Reset the Administrator Account
-To ensure the administrator account is ready without deleting any database records:
+### Step 2: Ensure Super Admin Account Exists
 ```powershell
 cd "doctor-check\server"
 node scripts/createAdmin.js --name "System Administrator" --email "admin@opd.local" --password "Admin@123456"
 ```
-To safely change the administrator password at any time without creating duplicates:
+
+### Step 3: Start the Backend Server
 ```powershell
-node scripts/resetAdminPassword.js --email "admin@opd.local" --new-password "YourNewPassword@123"
+cd "doctor-check\server"
+npm start
+# Server listens on http://0.0.0.0:5000
 ```
 
-### Step 4: Run Services
-Open four separate terminal windows or run them in background:
-
+### Step 4: Start the Frontend Portals (In Separate Terminals)
 ```powershell
-# Terminal 1 — Shared Backend (Port 5000)
-cd "doctor-check\server"
-npm run dev
-
-# Terminal 2 — Patient Frontend & Unified Reverse Proxy (Port 5173)
+# Terminal 1: Patient Portal (Port 5173)
 cd "Doc\client"
 npm run dev
 
-# Terminal 3 — Doctor Frontend (Port 5174)
+# Terminal 2: Doctor Portal (Port 5174)
 cd "doctor-check\client"
 npm run dev
 
-# Terminal 4 — Admin Frontend (Port 5175)
+# Terminal 3: Admin Portal (Port 5175)
 cd "admin"
 npm run dev
 ```
 
 ---
 
-## 5. Unified Navigation & Default Credentials
+## 10. Automated Testing Suites
 
-| Portal | Preferred Unified URL | Direct Port URL | Default Login Email | Default Password |
-| :--- | :--- | :--- | :--- | :--- |
-| **Admin Portal** | `http://localhost:5173/admin` | `http://localhost:5175/` | `admin@opd.local` | `Admin@123456` |
-| **Doctor Portal** | `http://localhost:5173/doctor` | `http://localhost:5174/` | `dr.smith@opd.local` / `dr.rohit@opd.local` | `doctor123` / `Doctor@123456` |
-| **Patient Portal** | `http://localhost:5173/` | `http://localhost:5173/` | Self-registered patient | Configured during signup |
+Run either of the automated integration test suites:
 
----
-
-## 6. Main Features & Capabilities
-
-### 1. Robust Role-Based Access Control (RBAC)
-- All shared API routes are strictly guarded by JWT verification middleware.
-- Only verified users with `role: 'admin'` can access `/api/admin/*` endpoints.
-- Doctors and patients cannot access administrative capabilities.
-- Ordinary users cannot be silently promoted.
-
-### 2. Concurrency-Safe Appointment Booking
-- Double-booking prevention is enforced at both the API controller layer and MongoDB database engine level.
-- Compound unique partial index on `{ doctor: 1, date: 1, slot: 1 }` active for all appointments where status is not `cancelled`, `rejected`, or `doctor-unavailable`.
-- If two patients attempt to book the exact same slot concurrently, only one booking succeeds; the other is rejected with a clean `HTTP 409 Conflict` message.
-- Real-time booked slots querying (`GET /api/appointments/booked-slots/:doctorId?date=YYYY-MM-DD`) disables taken slots in the patient slot picker UI.
-
-### 3. Dynamic Clinical Speciality Management
-- Central `Speciality` collection with name, description, and status.
-- Admin can add, edit, and deactivate departments.
-- Patient search filters and Add Doctor forms fetch live specialities dynamically.
-
-### 4. Doctor Queue & Lifecycle Management
-- Status transitions: `pending` → `confirmed` → `waiting` → `in-consultation` → `completed`.
-- Allows doctor to call waiting patients into consultation directly from the dashboard.
-- Live administrative queue monitoring with 30-second polling.
-
-### 5. Digital Prescriptions & Medical Record Privacy
-- Structured consultation records: diagnosis, symptoms, clinical advice, medication list (name, dosage, frequency, duration, instructions), and recommended follow-up date.
-- PDF generation / print dialog directly from the patient and doctor portals.
-- Strict patient data isolation: patients can only view their own records; unauthorized requests return `HTTP 403 Forbidden`.
-
-### 6. Emergency Leave & Scheduling Conflict Protection
-- Doctors or admins can declare emergency leave.
-- Affected appointments are placed on hold/cancelled with clear audit reasons, preserving complete appointment history without deleting records.
-
-### 7. Financial Ledger & Revenue Analytics
-- Clear distinction between total billable appointments vs. payments actually collected.
-- Doctor-by-doctor revenue breakdown and monthly earnings trends.
-
----
-
-## 7. Database Collections & Schema Relationships
-
-```mermaid
-erDiagram
-    User ||--o| Doctor : "linked to"
-    User ||--o{ Appointment : "patient books"
-    Doctor ||--o{ Appointment : "assigned to"
-    Speciality ||--o{ Doctor : "categorizes"
-
-    User {
-        ObjectId _id PK
-        string name
-        string email UK
-        string password
-        string role "admin | doctor | patient"
-        string phone
-        boolean isActive
-    }
-
-    Doctor {
-        ObjectId _id PK
-        ObjectId user FK "references User"
-        string name
-        string email
-        string speciality "e.g. Cardiology"
-        string degree
-        string experience
-        number fees
-        string[] availableSlots
-        boolean available
-        boolean onEmergencyLeave
-    }
-
-    Speciality {
-        ObjectId _id PK
-        string name UK
-        string description
-        string icon
-        boolean isActive
-    }
-
-    Appointment {
-        ObjectId _id PK
-        ObjectId patient FK "references User"
-        ObjectId doctor FK "references Doctor"
-        string slotDate "YYYY-MM-DD"
-        string slotTime "e.g. 10:00 am"
-        number amount
-        string status "pending | confirmed | waiting | in-consultation | completed | cancelled | rejected"
-        boolean isPaid
-        object prescription "diagnosis, symptoms, medicines, advice, followUpDate"
-    }
-```
-
----
-
-## 8. Complete Page Inventory (Designer & UI Reference)
-
-This inventory lists every screen in the system, its route, purpose, and key interactive UI controls to guide UI/UX redesigns and audits.
-
-### A. Patient Portal (`Doc/client/`)
-| Page | URL Route | Purpose | Key Interactive Controls |
-| :--- | :--- | :--- | :--- |
-| **Home** | `/` | Portal landing page, department showcase, featured top doctors | Department carousel buttons, "Book Appointment" hero CTA, Top Doctors grid |
-| **Doctor Listing** | `/doctors`, `/doctors/:speciality` | Browse all active doctors or filter by clinical speciality | Dynamic speciality pills/sidebar, Doctor preview cards, "Book" button |
-| **Doctor Profile & Booking** | `/appointment/:docId` | View doctor qualifications, consultation fee, biography, and book a visit | Date selector carousel, Concurrency-safe interactive time slot grid, "Book an appointment" button |
-| **Patient Appointments** | `/my-appointments` | List patient's booked visits, check status, pay fee, view prescriptions | "Pay Online" button, "Cancel Appointment" button, "View Prescription" modal trigger |
-| **Patient Profile** | `/my-profile` | View and edit personal demographic details | Edit/Save toggle button, phone, address, gender, and date of birth inputs |
-| **Patient Login / Signup** | `/login`, `/register` | Secure patient email/password authentication | Login/Register tab switch, form submission buttons, password toggle |
-| **About & Contact** | `/about`, `/contact` | Hospital OPD information, clinic addresses, contact forms | Inquire form inputs, emergency contact cards |
-
-### B. Doctor Portal (`doctor-check/client/`)
-| Page | URL Route | Purpose | Key Interactive Controls |
-| :--- | :--- | :--- | :--- |
-| **Doctor Dashboard** | `/doctor` | Daily summary, upcoming appointments, quick metrics | Stat cards (Earnings, Appointments, Patients), Quick appointment action buttons |
-| **Doctor Appointments & Queue** | `/doctor/appointments` | Manage assigned appointments and live patient consultation queue | "Accept", "Reject", "Mark Waiting", "In Consult", and "Complete Consultation" buttons |
-| **Prescription Builder** | Modal in `/doctor/appointments` | Record clinical consultation findings and prescribe medications | Diagnosis input, Symptoms text area, Add Medication row (name, dosage, frequency, duration), Follow-up date picker, "Save & Complete Consultation" button |
-| **Doctor Schedule** | `/doctor/schedule` | Configure working days, start/end times, and slots | Working days toggles, slot generation controls, slot break exceptions |
-| **Doctor Profile** | `/doctor/profile` | Update profile information, fees, and bio | Fees input, degree, experience, address, "Update Profile" button |
-| **Emergency Leave** | Modal in `/doctor/schedule` | Declare emergency unavailability | Date range selector, Reason input, "Declare Emergency Leave" button |
-
-### C. Admin Portal (`admin/`)
-| Page | URL Route | Purpose | Key Interactive Controls |
-| :--- | :--- | :--- | :--- |
-| **Admin Login** | `/admin/login` | Secure administrator authentication with strict role enforcement | Email input, password input, "Sign In as Administrator" button |
-| **Admin Dashboard** | `/admin/` | High-level hospital overview, operational metrics, today's appointments | Metric cards (Total Doctors, Patients, Appointments, Revenue), Recent bookings table |
-| **Specialities Management** | `/admin/specialities` | CRUD management of hospital departments | "Add Speciality" button, Edit button, Status toggle switch (Active/Inactive) |
-| **Doctors Management** | `/admin/doctors` | Complete doctor directory, credentials generation, status control | "Add Doctor" modal (with account creation, fee, slots), "Edit" modal, "Active/Inactive" toggle, "View Appointments" drawer |
-| **Patients Management** | `/admin/patients` | Complete patient directory, manual registration, medical records audit | "Register Patient" modal, "Active/Blocked" toggle, "Medical History" dialog |
-| **Appointments Management** | `/admin/appointments` | Hospital-wide appointments filter and conflict management | Status filter tabs (All, Pending, Confirmed, Waiting, In Consult, Completed, Cancelled), Doctor filter dropdown, Date filter, "Reschedule" modal, "Cancel" modal, "View Prescription" printable report |
-| **Live Queue Monitor** | `/admin/queue` | Real-time monitoring of OPD waiting rooms and active consultations | Auto-refresh toggle (every 30s), Manual "Refresh Now" button, Live waiting room list, In-consultation doctor tracker |
-| **Financial Analytics & Ledger** | `/admin/analytics` | Revenue analysis, collected fees vs. pending fees, doctor payout breakdown | Revenue summary cards, Doctor earnings table, Emergency leave audit log |
-
----
-
-## 9. Automated Testing & Verification
-
-The project includes an automated end-to-end integration test suite located at `doctor-check/server/test_complete_opd.js`.
-
-To run the full suite:
+### A. Walk-in OPD, Patient History & Clinical Billing Suite (70 Comprehensive Tests)
 ```powershell
 cd "doctor-check\server"
-node test_complete_opd.js
+node test_walkin_history_billing.js
 ```
 
-### Verified Acceptance Test Sequence:
-1. **Admin Authentication**: Verified `admin@opd.local` with strict role check.
-2. **Speciality Creation**: Verified dynamic department creation (`/api/admin/specialities`).
-3. **Doctor Registration**: Created Dr. Rohit with linked User credentials, slots, and fees.
-4. **Doctor Authentication**: Verified Dr. Rohit can log in and obtain JWT.
-5. **Patient Registration & Login**: Registered patient Anita Sharma.
-6. **Patient Slot Booking**: Booked date/slot and confirmed appointment persistence.
-7. **Concurrency Safety**: Attempted duplicate booking of the exact same slot; verified clean `HTTP 409 Conflict` rejection.
-8. **Real-time Booked Slots API**: Verified endpoint returns booked slots to prevent double clicks.
-9. **Queue Transitions**: Simulated queue progression: `confirmed` → `waiting` → `in-consultation`.
-10. **Prescription Recording**: Saved diagnosis, symptoms, medications, advice, and marked fee as paid.
-11. **Prescription Isolation**: Verified patient can view own prescription; verified other patients receive `HTTP 403 Forbidden`.
-12. **Financial Ledger Reconciliation**: Verified Dr. Rohit's revenue and collections in admin analytics.
-13. **Unified Port 5173 Proxy**: Verified `http://localhost:5173/`, `http://localhost:5173/doctor`, and `http://localhost:5173/admin` all return `200 OK`.
+**Features Tested**:
+1. Walk-in Patient registration without online login requirements and auto-generated `patientId` (`PAT-YYYYMMDD-XXXX`).
+2. Existing patient search by mobile number or Patient ID to avoid duplicate accounts.
+3. Walk-in OPD visit generation (`VIS-YYYYMMDD-XXXX`) linked to doctor.
+4. Comprehensive clinical consultation form with Section A (Vitals + auto-calculated BMI), Section B (Clinical Assessment), Section C (Prescription medicines with units), Section D (Categorized diagnostic tests with X-Ray view specifications), and Section E (Diagnosis & Advice).
+5. Multi-item OPD billing with itemized services (Consultation, X-Ray, CBC, custom), subtotal/discount/tax computation, and balance collection tracking.
+6. Unique Payment ID (`PAY-OPD-YYYYMMDD-XXXX`) and Invoice Number (`INV-YYYYMMDD-XXXX`).
+7. Longitudinal Patient Medical History timeline persisting across multiple visits.
+8. Prescription and itemized billing receipt PDF generation.
+9. Admin Billing Management dashboard (`/billing`), KPI cards, invoice search/filtering, and detail modal.
+10. Integrated OPD Financial Reports reflecting Walk-in vs Online visit segregation and consultation vs diagnostic service revenue breakdown.
+
+### B. Advanced Features Verification Suite (12 Comprehensive Tests)
+```powershell
+cd "doctor-check\server"
+node test_advanced_features_opd.js
+```
+
+**Features Tested**:
+1. Super Admin authentication.
+2. Doctor creation and authentication.
+3. Manual OPD timings configuration, interval computation, and break exclusions.
+4. Appointment delay adjustment (+20 mins) and patient queue updates.
+5. Patient registration and slot reservation.
+6. Advanced prescription module with standard/custom units and diagnostic tests (X-Ray, ECG, Lipid Panel).
+7. Prescription PDF streaming and valid `%PDF-` verification.
+8. Unique Payment ID generation (`PAY-OPD-YYYYMMDD-XXXX`) and invoice numbering.
+9. Official Billing Receipt / GST-style PDF with embedded Payment ID and SAC codes.
+10. OPD Reports generation (Today, Tomorrow, Monthly, Custom Range, Individual Doctor).
+11. OPD Report downloads in CSV, Excel (.xlsx), and executive PDF.
+12. Safe soft deactivation preserving historical clinical and financial records, with Super Admin protection.
+
+### C. Full Monorepo Regression E2E Suite (11 Tests)
+```powershell
+cd "doctor-check\server"
+node test_e2e_full_opd.js
+```
 
 ---
 
-## 10. Preparing for GitHub
+## 11. Default Credentials
 
-Before committing or pushing this repository:
-1. Verify that your root `.gitignore` excludes:
-   - All `.env` files
-   - All `node_modules` folders
-   - Production `dist` and `build` folders
-   - Local database exports or log files
-2. Run `git status` to confirm no sensitive files are staged.
-3. Commit and push:
-```powershell
-git status
-git add .
-git commit -m "feat: complete MERN OPD system with unified routing, admin portal, concurrency-safe booking, and digital prescriptions"
-git push origin main
-```
+| Portal | URL | Default Email | Default Password |
+| :--- | :--- | :--- | :--- |
+| **Admin Portal** | `http://localhost:5175/admin/login` | `admin@opd.local` | `Admin@123456` |
+| **Doctor Portal** | `http://localhost:5174/doctor/login` | Created via Admin | Set during creation |
+| **Patient Portal** | `http://localhost:5173/login` | Self-registered via `/register` | Set during registration |

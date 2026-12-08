@@ -7,6 +7,8 @@ import {
   rescheduleAppointment,
   getBookedSlots,
   getAppointmentPrescription,
+  downloadPrescriptionPDF,
+  downloadReceiptPDF,
 } from '../controllers/appointmentController.js'
 
 const router = Router()
@@ -20,6 +22,8 @@ router.use(protect)
 router.post('/', bookAppointment)
 router.get('/my', getMyAppointments)
 router.get('/:id/prescription', getAppointmentPrescription)
+router.get('/:id/prescription/pdf', downloadPrescriptionPDF)
+router.get('/:id/receipt/pdf', downloadReceiptPDF)
 router.put('/:id/cancel', cancelAppointment)
 router.put('/:id/reschedule', rescheduleAppointment)
 

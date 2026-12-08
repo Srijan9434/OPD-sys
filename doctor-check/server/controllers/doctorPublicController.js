@@ -5,7 +5,7 @@ import Doctor from '../models/Doctor.js'
 // Optional query params: ?speciality=Cardiologist&available=true
 export const getDoctors = async (req, res) => {
   try {
-    const query = {}
+    const query = { isDeleted: { $ne: true } }
 
     if (req.query.speciality) {
       query.speciality = new RegExp(`^${req.query.speciality.trim()}$`, 'i')
@@ -36,9 +36,9 @@ export const getDoctorById = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid doctor ID format' })
     }
 
-    const doctor = await Doctor.findById(id)
+    const doctor = await Doctor.findOne({ _id: id, isDeleted: { $ne: true } })
     if (!doctor) {
-      return res.status(404).json({ success: false, message: 'Doctor not found' })
+      return res.status(404).json({ success: false, message: 'Doctor not found or inactive' })
     }
 
     res.json({

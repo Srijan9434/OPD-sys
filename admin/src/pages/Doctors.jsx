@@ -17,8 +17,10 @@ import {
   UserCheck,
   UserX,
   Eye,
+  Trash2,
+  Camera,
 } from 'lucide-react'
-import adminApi from '../api/adminApi'
+import adminApi, { getFullImageUrl } from '../api/adminApi'
 import toast from 'react-hot-toast'
 
 export const Doctors = () => {
@@ -36,6 +38,8 @@ export const Doctors = () => {
   const [selectedDoctorAppointments, setSelectedDoctorAppointments] = useState([])
   const [loadingAppointments, setLoadingAppointments] = useState(false)
   const [selectedDoctorName, setSelectedDoctorName] = useState('')
+  const [doctorToDelete, setDoctorToDelete] = useState(null)
+  const [deletingDoctor, setDeletingDoctor] = useState(false)
 
   // Add / Edit Form State
   const [formData, setFormData] = useState({
@@ -216,6 +220,40 @@ export const Doctors = () => {
     }
   }
 
+  const handleDeleteDoctor = async () => {
+    if (!doctorToDelete) return
+    setDeletingDoctor(true)
+    try {
+      const res = await adminApi.delete(`/admin/doctors/${doctorToDelete._id}`)
+      if (res.data?.success) {
+        toast.success(`Dr. ${doctorToDelete.name} and related records deleted`)
+        setDoctorToDelete(null)
+        fetchDoctors(searchQuery, selectedSpeciality)
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete doctor')
+    } finally {
+      setDeletingDoctor(false)
+    }
+  }
+
+  const handleUploadDoctorPhoto = async (doctorId, file) => {
+    if (!file) return
+    const formData = new FormData()
+    formData.append('image', file)
+    try {
+      const res = await adminApi.post(`/admin/doctors/${doctorId}/image`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      if (res.data?.success) {
+        toast.success('Doctor photo uploaded successfully!')
+        fetchDoctors(searchQuery, selectedSpeciality)
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to upload photo')
+    }
+  }
+
   const handleViewAppointments = async (doc) => {
     setSelectedDoctorName(doc.name)
     setShowAppointmentsModal(true)
@@ -345,7 +383,7 @@ export const Doctors = () => {
                     <td className="py-4 px-6 font-medium text-slate-800">
                       <div className="flex items-center gap-3">
                         <img
-                          src={doc.image || '/doctors/doc1.png'}
+                          src={getFullImageUrl(doc.image) || '/doctors/doc1.png'}
                           alt={doc.name}
                           onError={(e) => {
                             e.target.src =
@@ -436,6 +474,25 @@ export const Doctors = () => {
                           title={doc.user?.isBlocked ? 'Activate account' : 'Deactivate account'}
                         >
                           {doc.user?.isBlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                        </button>
+                        <label
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
+                          title="Upload Doctor Photo (Multer)"
+                        >
+                          <Camera className="w-4 h-4" />
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/jpg,image/webp"
+                            onChange={(e) => e.target.files?.[0] && handleUploadDoctorPhoto(doc._id, e.target.files[0])}
+                            className="hidden"
+                          />
+                        </label>
+                        <button
+                          onClick={() => setDoctorToDelete(doc)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Delete Doctor"
+                        >
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
@@ -790,6 +847,39 @@ export const Doctors = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE / DEACTIVATE DOCTOR CONFIRMATION MODAL */}
+      {doctorToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              Deactivate Doctor Account?
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Are you sure you want to deactivate <strong className="text-slate-800">Dr. {doctorToDelete.name}</strong>?
+              This will pause all patient bookings, disable login access, and cancel pending future appointments.
+              Historical clinical prescriptions and financial audit logs will be safely preserved.
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setDoctorToDelete(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingDoctor}
+                onClick={handleDeleteDoctor}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer disabled:opacity-50"
+              >
+                {deletingDoctor ? 'Deactivating...' : 'Yes, Deactivate Doctor'}
+              </button>
+            </div>
           </div>
         </div>
       )}

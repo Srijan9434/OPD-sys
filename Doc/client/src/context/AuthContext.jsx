@@ -3,18 +3,18 @@ import { createContext, useContext, useState } from 'react';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-const [user, setUser] = useState(() => {
-try {
-const savedUser = localStorage.getItem('user');
-return savedUser ? JSON.parse(savedUser) : null;
-} catch {
-return null;
-}
-});
+  const [user, setUser] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
+    }
+  });
 
-const [token, setToken] = useState(
-() => localStorage.getItem('token') || ''
-);
+  const [token, setToken] = useState(
+    () => localStorage.getItem('token') || ''
+  );
 
   const login = (userData, authToken) => {
     let userToStore = userData;
@@ -35,38 +35,39 @@ const [token, setToken] = useState(
     }
   };
 
-const logout = () => {
-localStorage.removeItem('user');
-localStorage.removeItem('token');
+  const updateUser = (newUserData) => {
+    const updated = { ...user, ...newUserData };
+    localStorage.setItem('user', JSON.stringify(updated));
+    setUser(updated);
+  };
 
+  const logout = () => {
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    setUser(null);
+    setToken('');
+  };
 
-setUser(null);
-setToken('');
+  const value = {
+    user,
+    token,
+    login,
+    updateUser,
+    logout,
+    isAuthenticated: Boolean(user && token),
+  };
 
-
-};
-
-const value = {
-user,
-token,
-login,
-logout,
-isAuthenticated: Boolean(user && token),
-};
-
-return (
-<AuthContext.Provider value={value}>
-{children}
-</AuthContext.Provider>
-);
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
-const context = useContext(AuthContext);
-
-if (!context) {
-throw new Error('useAuth must be used inside AuthProvider');
-}
-
-return context;
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used inside AuthProvider');
+  }
+  return context;
 }

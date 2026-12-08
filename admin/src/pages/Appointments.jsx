@@ -8,12 +8,14 @@ import {
   XCircle,
   FileText,
   Printer,
+  Download,
   CalendarRange,
   Ban,
   User,
   Stethoscope,
+  Receipt,
 } from 'lucide-react'
-import adminApi from '../api/adminApi'
+import adminApi, { downloadReceiptPDF } from '../api/adminApi'
 import toast from 'react-hot-toast'
 
 export const Appointments = () => {
@@ -164,6 +166,26 @@ export const Appointments = () => {
 
   const handlePrintPrescription = () => {
     window.print()
+  }
+
+  const handleDownloadPDF = async (aptId) => {
+    try {
+      const res = await adminApi.get(`/appointments/${aptId}/prescription/pdf`, {
+        responseType: 'blob',
+      })
+      const blob = new Blob([res.data], { type: 'application/pdf' })
+      const downloadUrl = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = downloadUrl
+      link.download = `Prescription-${aptId}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(downloadUrl)
+      toast.success('Prescription PDF downloaded!')
+    } catch (err) {
+      toast.error('Failed to download PDF prescription')
+    }
   }
 
   const getStatusBadge = (status) => {
@@ -364,6 +386,16 @@ export const Appointments = () => {
                           </button>
                         )}
 
+                        {apt.payment?.status === 'paid' && (
+                          <button
+                            onClick={() => downloadReceiptPDF(apt._id)}
+                            className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                            title="Download Official Billing Receipt PDF"
+                          >
+                            <Receipt className="w-4 h-4" />
+                          </button>
+                        )}
+
                         {!['completed', 'cancelled', 'rejected'].includes(apt.status) && (
                           <>
                             <button
@@ -530,7 +562,14 @@ export const Appointments = () => {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition-colors cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print / PDF</span>
+                  <span>Print View</span>
+                </button>
+                <button
+                  onClick={() => handleDownloadPDF(selectedAppointment._id)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors cursor-pointer shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download PDF</span>
                 </button>
                 <button
                   onClick={() => setShowPrescriptionModal(false)}

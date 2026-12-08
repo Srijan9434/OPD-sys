@@ -4,6 +4,15 @@ import User from '../models/User.js'
 import Doctor from '../models/Doctor.js'
 import Appointment from '../models/Appointments.js'
 import Speciality from '../models/Speciality.js'
+import Bill from '../models/Bill.js'
+import { generateUniquePaymentId } from '../utils/paymentHelper.js'
+import { generateReceiptPDF } from '../utils/pdfGenerator.js'
+import {
+  buildOpdReportData,
+  exportReportToCSV,
+  exportReportToExcel,
+  exportReportToPDF,
+} from '../utils/reportGenerator.js'
 
 // GET /api/admin/dashboard
 export const getAdminDashboard = async (req, res) => {
@@ -752,6 +761,426 @@ export const getAdminAnalytics = async (req, res) => {
         statusCounts,
         doctorsOnLeave,
       },
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+
+// OPD Reporting Module
+// GET /api/admin/reports/opd
+export const getOpdReports = async (req, res) => {
+  try {
+    const report = await buildOpdReportData(req.query)
+    res.json({ success: true, data: report })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// GET /api/admin/reports/opd/download?format=csv|excel|pdf
+export const downloadOpdReport = async (req, res) => {
+  try {
+    const { format = 'csv' } = req.query
+    const report = await buildOpdReportData(req.query)
+    const dateSlug = `${report.period.startDate}_to_${report.period.endDate}`
+
+    if (format === 'csv') {
+      const csv = exportReportToCSV(report)
+      res.setHeader('Content-Type', 'text/csv')
+      res.setHeader('Content-Disposition', `attachment; filename="OPD_Report_${dateSlug}.csv"`)
+      return res.send(csv)
+    }
+
+    if (format === 'excel' || format === 'xlsx') {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      res.setHeader('Content-Disposition', `attachment; filename="OPD_Report_${dateSlug}.xlsx"`)
+      await exportReportToExcel(report, res)
+      return
+    }
+
+    if (format === 'pdf') {
+      res.setHeader('Content-Type', 'application/pdf')
+      res.setHeader('Content-Disposition', `inline; filename="OPD_Report_${dateSlug}.pdf"`)
+      await exportReportToPDF(report, res)
+      return
+    }
+
+    res.status(400).json({ success: false, message: `Unsupported export format: ${format}` })
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  }
+}
+
+// DELETE /api/admin/doctors/:id (Safe deactivation protecting historical audit records)
+export const deleteDoctor = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID format' })
+    }
+
+    const doctor = await Doctor.findById(id)
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' })
+    }
+
+    // Cancel pending/confirmed future appointments
+    await Appointment.updateMany(
+      { doctor: id, status: { $in: ['pending', 'confirmed', 'waiting', 'in-consultation'] } },
+      {
+        $set: {
+          status: 'cancelled',
+          cancelledAt: new Date(),
+          cancelReason: 'Doctor profile deactivated by clinic administration',
+        },
+      }
+    )
+
+    // Safe deactivation / soft deletion: prevents new bookings while preserving clinical history
+    doctor.isDeleted = true
+    doctor.available = false
+    await doctor.save()
+
+    if (doctor.user) {
+      await User.findByIdAndUpdate(doctor.user, { isBlocked: true, isDeleted: true })
+    }
+
+    res.json({
+      success: true,
+      message: `Doctor Dr. ${doctor.name} deactivated successfully. Historical patient consultations and financial records preserved.`,
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// DELETE /api/admin/patients/:id (Safe patient deactivation with admin protection)
+export const deletePatient = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid patient ID format' })
+    }
+
+    const patient = await User.findById(id)
+    if (!patient) {
+      return res.status(404).json({ success: false, message: 'Patient not found' })
+    }
+
+    // Security guard: Strictly protect Super Admin and administrative accounts
+    if (patient.role === 'admin' || patient.email === 'admin@opd.local') {
+      return res.status(403).json({
+        success: false,
+        message: 'Security Policy: Super Admin and Administrative accounts cannot be deleted.',
+      })
+    }
+
+    // Security guard: Prevent currently logged in admin from accidental self-deletion
+    if (patient._id.toString() === req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Security Policy: You cannot delete your own logged-in admin account.',
+      })
+    }
+
+    // Cancel open upcoming appointments for this patient
+    await Appointment.updateMany(
+      { patient: id, status: { $in: ['pending', 'confirmed', 'waiting', 'in-consultation'] } },
+      {
+        $set: {
+          status: 'cancelled',
+          cancelledAt: new Date(),
+          cancelReason: 'Patient account deactivated by administrator',
+        },
+      }
+    )
+
+    // Soft delete to protect clinical prescriptions and payment history
+    patient.isBlocked = true
+    patient.isDeleted = true
+    await patient.save()
+
+    res.json({
+      success: true,
+      message: `Patient ${patient.name} deactivated successfully. Historical medical records preserved.`,
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// POST /api/admin/doctors/:id/image (Admin Multer upload for doctor)
+export const uploadDoctorImageAdmin = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No image file uploaded' })
+    }
+
+    const doctor = await Doctor.findById(id)
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' })
+    }
+
+    const imagePath = `/uploads/doctors/${req.file.filename}`
+    doctor.image = imagePath
+    await doctor.save()
+
+    const populated = await Doctor.findById(id).populate('user', 'name email phone isBlocked')
+
+    res.json({
+      success: true,
+      message: 'Doctor profile photo uploaded successfully',
+      data: { image: imagePath, doctor: populated },
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// ==========================================
+// BILLING MANAGEMENT MODULE
+// ==========================================
+
+// GET /api/admin/billing/dashboard
+export const getAdminBillingDashboard = async (req, res) => {
+  try {
+    const allBills = await Bill.find().lean()
+
+    let totalBilledAmount = 0
+    let totalCollectedAmount = 0
+    let totalBalanceDue = 0
+    let paidBillsCount = 0
+    let partiallyPaidBillsCount = 0
+    let pendingBillsCount = 0
+    let cancelledBillsCount = 0
+
+    const paymentMethodBreakdown = {
+      cash: 0,
+      upi: 0,
+      card: 0,
+      online: 0,
+    }
+
+    allBills.forEach((b) => {
+      totalBilledAmount += b.finalAmount || 0
+      totalCollectedAmount += b.amountPaid || 0
+      totalBalanceDue += b.balanceDue || 0
+
+      if (b.paymentStatus === 'paid') paidBillsCount++
+      else if (b.paymentStatus === 'partially-paid') partiallyPaidBillsCount++
+      else if (b.paymentStatus === 'cancelled') cancelledBillsCount++
+      else pendingBillsCount++
+
+      const mode = (b.paymentMethod || 'cash').toLowerCase()
+      if (paymentMethodBreakdown[mode] !== undefined) {
+        paymentMethodBreakdown[mode] += b.amountPaid || 0
+      }
+    })
+
+    // Also include any appointments with legacy direct payments without separate Bill
+    const directPayments = await Appointment.find({
+      bill: { $exists: false },
+      'payment.status': 'paid',
+    }).select('payment').lean()
+
+    directPayments.forEach((apt) => {
+      const amt = apt.payment?.amount || 0
+      totalBilledAmount += amt
+      totalCollectedAmount += amt
+      paidBillsCount++
+      const mode = (apt.payment?.mode || 'cash').toLowerCase()
+      if (paymentMethodBreakdown[mode] !== undefined) {
+        paymentMethodBreakdown[mode] += amt
+      }
+    })
+
+    res.json({
+      success: true,
+      data: {
+        totalBilledAmount: Math.round(totalBilledAmount * 100) / 100,
+        totalCollectedAmount: Math.round(totalCollectedAmount * 100) / 100,
+        totalBalanceDue: Math.round(totalBalanceDue * 100) / 100,
+        totalBillsCount: allBills.length + directPayments.length,
+        paidBillsCount,
+        partiallyPaidBillsCount,
+        pendingBillsCount,
+        cancelledBillsCount,
+        paymentMethodBreakdown,
+      },
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// GET /api/admin/billing/bills
+export const getAdminBills = async (req, res) => {
+  try {
+    const { status, paymentMethod, doctor, search, startDate, endDate, page = 1, limit = 50 } = req.query
+    const query = {}
+
+    if (status && status !== 'all') {
+      query.paymentStatus = status
+    }
+
+    if (paymentMethod && paymentMethod !== 'all') {
+      query.paymentMethod = paymentMethod
+    }
+
+    if (doctor && doctor !== 'all' && mongoose.Types.ObjectId.isValid(doctor)) {
+      query.doctor = doctor
+    }
+
+    if (startDate && endDate) {
+      query.createdAt = {
+        $gte: new Date(`${startDate}T00:00:00.000Z`),
+        $lte: new Date(`${endDate}T23:59:59.999Z`),
+      }
+    }
+
+    let bills = await Bill.find(query)
+      .populate('patient', 'name email phone patientId age gender')
+      .populate('doctor', 'name speciality fee degree')
+      .populate('appointment')
+      .sort({ createdAt: -1 })
+      .lean()
+
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase()
+      bills = bills.filter((b) => {
+        return (
+          b.invoiceNumber.toLowerCase().includes(q) ||
+          (b.paymentId && b.paymentId.toLowerCase().includes(q)) ||
+          (b.visitId && b.visitId.toLowerCase().includes(q)) ||
+          (b.patient?.name && b.patient.name.toLowerCase().includes(q)) ||
+          (b.patient?.patientId && b.patient.patientId.toLowerCase().includes(q)) ||
+          (b.patient?.phone && b.patient.phone.includes(q)) ||
+          (b.doctor?.name && b.doctor.name.toLowerCase().includes(q))
+        )
+      })
+    }
+
+    const totalCount = bills.length
+    const pageNum = parseInt(page, 10) || 1
+    const limitNum = parseInt(limit, 10) || 50
+    const paginated = bills.slice((pageNum - 1) * limitNum, pageNum * limitNum)
+
+    res.json({
+      success: true,
+      data: {
+        bills: paginated,
+        total: totalCount,
+        page: pageNum,
+        totalPages: Math.ceil(totalCount / limitNum) || 1,
+      },
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// GET /api/admin/billing/bills/:id
+export const getAdminBillDetails = async (req, res) => {
+  try {
+    const { id } = req.params
+    const bill = await Bill.findById(id)
+      .populate('patient', 'name email phone patientId age gender address dateOfBirth')
+      .populate('doctor', 'name speciality fee degree experience')
+      .populate('appointment')
+
+    if (!bill) {
+      return res.status(404).json({ success: false, message: 'Bill record not found' })
+    }
+
+    res.json({ success: true, data: bill })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// GET /api/admin/billing/bills/:id/pdf
+export const downloadAdminBillPDF = async (req, res) => {
+  try {
+    const { id } = req.params
+    const bill = await Bill.findById(id)
+      .populate('patient', 'name email phone patientId age gender address')
+      .populate('doctor', 'name speciality fee degree experience')
+      .populate('appointment')
+
+    if (!bill) {
+      return res.status(404).json({ success: false, message: 'Bill record not found' })
+    }
+
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `attachment; filename=Bill-${bill.invoiceNumber}.pdf`)
+
+    await generateReceiptPDF(bill, res)
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+}
+
+// PUT /api/admin/billing/bills/:id/pay
+export const recordAdminBillPayment = async (req, res) => {
+  try {
+    const { id } = req.params
+    const { amount, paymentMethod = 'cash', transactionReference = '', notes = '' } = req.body
+
+    const bill = await Bill.findById(id)
+    if (!bill) {
+      return res.status(404).json({ success: false, message: 'Bill record not found' })
+    }
+
+    const payAmt = Math.max(Number(amount) || 0, 0)
+    if (payAmt <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid payment amount greater than zero is required' })
+    }
+
+    const paymentId = generateUniquePaymentId()
+    bill.payments.push({
+      paymentId,
+      amount: payAmt,
+      paymentMethod: ['cash', 'upi', 'card', 'online'].includes(paymentMethod) ? paymentMethod : 'cash',
+      transactionReference,
+      paidAt: new Date(),
+      receivedBy: 'Hospital Admin Accounts',
+      notes,
+    })
+
+    bill.amountPaid = Math.round((bill.amountPaid + payAmt) * 100) / 100
+    bill.balanceDue = Math.max(Math.round((bill.finalAmount - bill.amountPaid) * 100) / 100, 0)
+    bill.paymentId = paymentId
+    bill.paymentMethod = paymentMethod
+
+    if (bill.amountPaid >= bill.finalAmount) {
+      bill.paymentStatus = 'paid'
+    } else {
+      bill.paymentStatus = 'partially-paid'
+    }
+
+    await bill.save()
+
+    if (bill.appointment) {
+      await Appointment.findByIdAndUpdate(bill.appointment, {
+        'payment.status': bill.paymentStatus === 'paid' ? 'paid' : 'partially-paid',
+        'payment.amount': bill.finalAmount,
+        'payment.paymentId': paymentId,
+      })
+    }
+
+    const populated = await Bill.findById(bill._id)
+      .populate('patient', 'name email phone age gender patientId address')
+      .populate('doctor', 'name speciality fee degree')
+
+    res.json({
+      success: true,
+      message: `Payment of ₹${payAmt} recorded successfully. Payment ID: ${paymentId}`,
+      data: populated,
     })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
